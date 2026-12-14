@@ -1,0 +1,44 @@
+name: Build UA-Pack EXE
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Download 7-Zip console binary
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://www.7-zip.org/a/7zr.exe" -OutFile "7zr.exe"
+          Invoke-WebRequest -Uri "https://www.7-zip.org/a/7z2408-x64.exe" -OutFile "7z_installer.exe"
+          ./7zr.exe x 7z_installer.exe -o7z_extracted -y
+          Copy-Item "7z_extracted\7z.exe" -Destination "."
+          Copy-Item "7z_extracted\7z.dll" -Destination "."
+
+      - name: Build EXE with PyInstaller
+        run: |
+          pyinstaller --noconsole --onefile --name "UA-Pack" `
+            --add-binary "7z.exe;." `
+            --add-binary "7z.dll;." `
+            main.py
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UA-Pack-Windows
+          path: dist/UA-Pack.exe
